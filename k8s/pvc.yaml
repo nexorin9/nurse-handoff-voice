@@ -1,0 +1,32 @@
+# -*- coding: utf-8 -*-
+"""护理交班语音记录器 PersistentVolumeClaim 配置
+
+使用方法:
+  kubectl apply -f pvc.yaml
+
+说明:
+  - 录音数据持久化存储
+  - 建议使用 ReadWriteMany (如 NFS) 支持多副本
+  - 根据实际情况调整 storageClassName 和存储大小
+"""
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nurse-handoff-data
+  namespace: nurse-handoff
+  labels:
+    app: nurse-handoff-voice
+spec:
+  # 访问模式: ReadWriteMany 允许多个 Pod 同时挂载
+  # 如存储不支持 RWX，可改为 ReadWriteOnce
+  accessModes:
+    - ReadWriteMany
+  # 资源请求
+  resources:
+    requests:
+      storage: 5Gi
+  # 存储类名 (根据实际集群调整)
+  # storageClassName: "nfs"  # 取消注释并修改为实际存储类
+  # 回收策略
+  persistentVolumeReclaimPolicy: Retain

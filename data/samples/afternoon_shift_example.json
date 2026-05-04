@@ -1,0 +1,41 @@
+[
+  {
+    "id": "rec_004",
+    "patient_bed": "3",
+    "patient_name": null,
+    "nursing_focus": "术后第一日，傍晚体温37度2，轻微波动继续观察",
+    "precautions": "注意腹部体征，有无腹痛加剧",
+    "handover_time": "15:30",
+    "shift": "afternoon",
+    "raw_text": "3床下午体温略升到37度2，继续观察，腹部无明显压痛，伤口敷料干燥，15点已翻身",
+    "created_at": 1714209000.0,
+    "recorded_by": "护士陈静",
+    "duration_seconds": 5.3
+  },
+  {
+    "id": "rec_005",
+    "patient_bed": "8",
+    "patient_name": null,
+    "nursing_focus": "新入院患者，夜间睡眠差，遵医嘱给予安定",
+    "precautions": "服用安定后需卧床，防跌倒",
+    "handover_time": "16:00",
+    "shift": "afternoon",
+    "raw_text": "8床新病人夜间睡眠不好，医生开了安定一片，晚饭后服用，服用后要卧床休息，防跌倒",
+    "created_at": 1714209600.0,
+    "recorded_by": "护士刘洋",
+    "duration_seconds": 6.7
+  },
+  {
+    "id": "rec_006",
+    "patient_bed": "15",
+    "patient_name": null,
+    "nursing_focus": "胆囊切除术后，患者自诉切口疼痛，评分4分",
+    "precautions": "遵医嘱给予止痛药，观察效果",
+    "handover_time": "16:30",
+    "shift": "afternoon",
+    "raw_text": "15床胆囊切除下午说伤口疼，疼痛评分4分，已通知医生，16点给予曲马多止痛，观察效果",
+    "created_at": 1714209900.0,
+    "recorded_by": "护士赵敏",
+    "duration_seconds": 7.1
+  }
+]

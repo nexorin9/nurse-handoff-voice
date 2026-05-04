@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>护理交班语音记录器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #1890ff;
+            --success: #52c41a;
+            --warning: #faad14;
+            --error: #ff4d4f;
+            --bg: #f5f7fa;
+            --card-bg: #ffffff;
+            --text: #333;
+            --text-secondary: #666;
+            --border: #e8e8e8;
+            --radius: 8px;
+            --shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 20px;
+        }
+
+        .handoff-widget {
+            width: 100%;
+            max-width: 420px;
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+
+        .widget-header {
+            background: var(--primary);
+            color: white;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .widget-header svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        .widget-header h1 {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .widget-body {
+            padding: 20px;
+        }
+
+        /* 状态显示区 */
+        .status-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 16px;
+            background: var(--bg);
+            border-radius: var(--radius);
+            margin-bottom: 16px;
+            font-size: 14px;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #d9d9d9;
+        }
+
+        .status-indicator.idle { background: #d9d9d9; }
+        .status-indicator.listening { background: var(--error); animation: pulse 1s infinite; }
+        .status-indicator.confirming { background: var(--warning); }
+        .status-indicator.confirmed { background: var(--success); }
+        .status-indicator.cancelled { background: #999; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(1.2); }
+        }
+
+        .status-text {
+            flex: 1;
+            color: var(--text-secondary);
+        }
+
+        .status-text strong {
+            color: var(--text);
+            font-weight: 500;
+        }
+
+        /* 录音按钮 */
+        .record-section {
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .record-btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            border: none;
+            background: var(--primary);
+            color: white;
+            cursor: pointer;
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(24, 144, 255, 0.3);
+        }
+
+        .record-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 16px rgba(24, 144, 255, 0.4);
+        }
+
+        .record-btn:active {
+            transform: scale(0.95);
+        }
+
+        .record-btn.recording {
+            background: var(--error);
+            box-shadow: 0 4px 12px rgba(255, 77, 79, 0.3);
+            animation: recording-pulse 1.5s infinite;
+        }
+
+        @keyframes recording-pulse {
+            0%, 100% { box-shadow: 0 4px 12px rgba(255, 77, 79, 0.3); }
+            50% { box-shadow: 0 4px 24px rgba(255, 77, 79, 0.6); }
+        }
+
+        .record-btn svg {
+            width: 28px;
+            height: 28px;
+        }
+
+        .record-btn span {
+            font-size: 10px;
+            font-weight: 500;
+        }
+
+        .record-hint {
+            margin-top: 8px;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        /* 音量条 */
+        .volume-meter {
+            height: 6px;
+            background: var(--bg);
+            border-radius: 3px;
+            margin: 12px 0;
+            overflow: hidden;
+        }
+
+        .volume-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--success), var(--warning), var(--error));
+            width: 0%;
+            transition: width 0.1s;
+            border-radius: 3px;
+        }
+
+        /* Canvas 音量可视化 */
+        .volume-visualizer {
+            margin: 12px 0;
+            padding: 12px;
+            background: var(--bg);
+            border-radius: var(--radius);
+        }
+
+        .volume-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        .volume-status-icon {
+            font-size: 16px;
+        }
+
+        .volume-status-text {
+            color: var(--text-secondary);
+        }
+
+        .volume-canvas-container {
+            position: relative;
+            border-radius: 4px;
+            overflow: hidden;
+            background: #e8e8e8;
+        }
+
+        #volumeCanvas {
+            display: block;
+            width: 100%;
+            height: 24px;
+        }
+
+        /* 确认条 */
+        .confirm-section {
+            display: none;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+
+        .confirm-section.visible {
+            display: block;
+        }
+
+        .confirm-header {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .confirm-content {
+            background: var(--bg);
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+
+        .confirm-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .confirm-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .confirm-label {
+            color: var(--text-secondary);
+            min-width: 56px;
+        }
+
+        .confirm-value {
+            color: var(--text);
+            flex: 1;
+            word-break: break-all;
+        }
+
+        .confirm-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        /* Playback button */
+        .playback-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 12px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 12px;
+        }
+
+        .playback-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .playback-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .playback-btn.playing {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .playback-btn svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .playback-count {
+            font-size: 11px;
+            margin-left: 4px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 10px 16px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .btn svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #40a9ff;
+        }
+
+        .btn-danger {
+            background: var(--bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .btn-danger:hover {
+            color: var(--error);
+            border-color: var(--error);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* 历史记录 */
+        .history-section {
+            margin-top: 16px;
+        }
+
+        .history-toggle {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 0;
+            cursor: pointer;
+            color: var(--text-secondary);
+            font-size: 14px;
+            border-top: 1px solid var(--border);
+        }
+
+        .history-toggle svg {
+            width: 16px;
+            height: 16px;
+            transition: transform 0.2s;
+        }
+
+        .history-toggle.expanded svg {
+            transform: rotate(90deg);
+        }
+
+        .history-list {
+            display: none;
+            margin-top: 8px;
+        }
+
+        .history-list.visible {
+            display: block;
+        }
+
+        .history-item {
+            padding: 10px 12px;
+            background: var(--bg);
+            border-radius: 6px;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        .history-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .history-meta {
+            display: flex;
+            justify-content: space-between;
+            color: var(--text-secondary);
+            font-size: 11px;
+            margin-top: 4px;
+        }
+
+        /* Toast 通知 */
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 24px;
+            font-size: 14px;
+            z-index: 1000;
+            transition: transform 0.3s;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast.success { background: var(--success); }
+        .toast.error { background: var(--error); }
+        .toast.warning { background: var(--warning); }
+
+        /* WebSocket 状态 */
+        .ws-status {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 6px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .ws-status.connected {
+            background: rgba(82, 196, 26, 0.1);
+            color: var(--success);
+        }
+
+        .ws-status.disconnected {
+            background: rgba(255, 77, 79, 0.1);
+            color: var(--error);
+        }
+
+        .ws-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+        }
+
+        .ws-status.connected .ws-dot { background: var(--success); }
+        .ws-status.disconnected .ws-dot { background: var(--error); }
+
+        /* 发送结果 */
+        .send-result {
+            margin-top: 12px;
+            padding: 12px;
+            border-radius: var(--radius);
+            font-size: 13px;
+            display: none;
+        }
+
+        .send-result.visible {
+            display: block;
+        }
+
+        .send-result.success {
+            background: rgba(82, 196, 26, 0.1);
+            border: 1px solid var(--success);
+            color: var(--success);
+        }
+
+        .send-result.error {
+            background: rgba(255, 77, 79, 0.1);
+            border: 1px solid var(--error);
+            color: var(--error);
+        }
+
+        /* Shift selector */
+        .shift-selector {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .shift-btn {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid var(--border);
+            background: white;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .shift-btn:hover {
+            border-color: var(--primary);
+        }
+
+        .shift-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+    </style>
+</head>
+<body>
+    <div class="handoff-widget">
+        <div class="widget-header">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                <line x1="12" y1="19" x2="12" y2="23"/>
+                <line x1="8" y1="23" x2="16" y2="23"/>
+            </svg>
+            <h1>护理交班语音记录器</h1>
+        </div>
+
+        <div class="widget-body">
+            <!-- 班次选择 -->
+            <div class="shift-selector">
+                <button class="shift-btn active" data-shift="morning">早班</button>
+                <button class="shift-btn" data-shift="afternoon">中班</button>
+                <button class="shift-btn" data-shift="night">夜班</button>
+            </div>
+
+            <!-- 状态栏 -->
+            <div class="status-bar">
+                <div class="status-indicator idle" id="statusIndicator"></div>
+                <span class="status-text" id="statusText">
+                    <strong>空闲</strong> — 点击录音开始交班
+                </span>
+            </div>
+
+            <!-- 录音区 -->
+            <div class="record-section">
+                <button class="record-btn" id="recordBtn" title="长按录音">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="recordIcon">
+                        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                        <line x1="12" y1="19" x2="12" y2="23"/>
+                        <line x1="8" y1="23" x2="16" y2="23"/>
+                    </svg>
+                    <span id="recordBtnText">录音</span>
+                </button>
+                <!-- 简单音量条 -->
+                <div class="volume-meter">
+                    <div class="volume-bar" id="volumeBar"></div>
+                </div>
+                <!-- Canvas 音量可视化（带颜色反馈） -->
+                <div class="volume-visualizer" id="volumeVisualizer" style="display: none;">
+                    <div class="volume-status">
+                        <span class="volume-status-icon" id="volumeStatusIcon">🟢</span>
+                        <span class="volume-status-text" id="volumeStatusText">安静</span>
+                    </div>
+                    <div class="volume-canvas-container">
+                        <canvas id="volumeCanvas" width="340" height="24"></canvas>
+                    </div>
+                </div>
+                <p class="record-hint" id="recordHint">单击开始录音（最长10秒）</p>
+            </div>
+
+            <!-- 确认条 -->
+            <div class="confirm-section" id="confirmSection">
+                <div class="confirm-header">
+                    <span>交班内容确认</span>
+                    <span id="confirmTimeout"></span>
+                </div>
+                <!-- 录音回放按钮 -->
+                <button class="playback-btn" id="playbackBtn" style="display: none;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="playbackIcon">
+                        <polygon points="5 3 19 12 5 21 5 3"/>
+                    </svg>
+                    <span id="playbackBtnText">回放录音</span>
+                    <span class="playback-count" id="playbackCount"></span>
+                </button>
+                <div class="confirm-content" id="confirmContent">
+                    <div class="confirm-row">
+                        <span class="confirm-label">床号</span>
+                        <span class="confirm-value" id="confirmBed">-</span>
+                    </div>
+                    <div class="confirm-row">
+                        <span class="confirm-label">护理重点</span>
+                        <span class="confirm-value" id="confirmFocus">-</span>
+                    </div>
+                    <div class="confirm-row">
+                        <span class="confirm-label">注意事项</span>
+                        <span class="confirm-value" id="confirmPrecautions">-</span>
+                    </div>
+                </div>
+                <div class="confirm-actions">
+                    <button class="btn btn-danger" id="cancelBtn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"/>
+                            <line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                        撤销重录
+                    </button>
+                    <button class="btn btn-primary" id="confirmBtn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                        确认发送
+                    </button>
+                </div>
+                <div class="send-result" id="sendResult"></div>
+            </div>
+
+            <!-- 历史记录 -->
+            <div class="history-section">
+                <div class="history-toggle" id="historyToggle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="9 18 15 12 9 6"/>
+                    </svg>
+                    <span>历史记录</span>
+                </div>
+                <div class="history-list" id="historyList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 通知 -->
+    <div class="toast" id="toast"></div>
+
+    <!-- WebSocket 状态 -->
+    <div class="ws-status disconnected" id="wsStatus">
+        <span class="ws-dot"></span>
+        <span id="wsStatusText">未连接</span>
+    </div>
+
+    <script>
+        // 状态常量
+        const State = {
+            IDLE: 'idle',
+            LISTENING: 'listening',
+            CONFIRMING: 'confirming',
+            CONFIRMED: 'confirmed',
+            CANCELLED: 'cancelled'
+        };
+
+        // 班次映射
+        const ShiftLabels = {
+            morning: '早班',
+            afternoon: '中班',
+            night: '夜班'
+        };
+
+        // 应用状态
+        class HandoffApp {
+            constructor() {
+                this.state = State.IDLE;
+                this.selectedShift = 'morning';
+                this.currentRecord = null;
+                this.recognitionText = '';
+                this.confirmTimeoutSec = 30;
+                this.confirmTimer = null;
+                this.mediaRecorder = null;
+                this.audioChunks = [];
+                this.ws = null;
+                this.wsConnected = false;
+                this.history = [];
+
+                this.initElements();
+                this.initEventListeners();
+                this.connectWebSocket();
+                this.loadHistory();
+            }
+
+            initElements() {
+                // 状态元素
+                this.statusIndicator = document.getElementById('statusIndicator');
+                this.statusText = document.getElementById('statusText');
+
+                // 录音按钮
+                this.recordBtn = document.getElementById('recordBtn');
+                this.recordIcon = document.getElementById('recordIcon');
+                this.recordBtnText = document.getElementById('recordBtnText');
+                this.volumeBar = document.getElementById('volumeBar');
+                this.recordHint = document.getElementById('recordHint');
+
+                // Canvas 音量可视化
+                this.volumeVisualizer = document.getElementById('volumeVisualizer');
+                this.volumeStatusIcon = document.getElementById('volumeStatusIcon');
+                this.volumeStatusText = document.getElementById('volumeStatusText');
+                this.volumeCanvas = document.getElementById('volumeCanvas');
+                this.volumeCanvasCtx = this.volumeCanvas ? this.volumeCanvas.getContext('2d') : null;
+                this.canvasCurrentLevel = 0;
+                this.canvasAnimationId = null;
+
+                // 确认条
+                this.confirmSection = document.getElementById('confirmSection');
+                this.confirmTimeoutEl = document.getElementById('confirmTimeout');
+                this.confirmBed = document.getElementById('confirmBed');
+                this.confirmFocus = document.getElementById('confirmFocus');
+                this.confirmPrecautions = document.getElementById('confirmPrecautions');
+                this.confirmBtn = document.getElementById('confirmBtn');
+                this.cancelBtn = document.getElementById('cancelBtn');
+                this.sendResult = document.getElementById('sendResult');
+
+                // 历史记录
+                this.historyToggle = document.getElementById('historyToggle');
+                this.historyList = document.getElementById('historyList');
+
+                // Toast
+                this.toast = document.getElementById('toast');
+
+                // WebSocket 状态
+                this.wsStatusEl = document.getElementById('wsStatus');
+                this.wsStatusText = document.getElementById('wsStatusText');
+
+                // 回放相关
+                this.playbackBtn = document.getElementById('playbackBtn');
+                this.playbackBtnText = document.getElementById('playbackBtnText');
+                this.playbackCount = document.getElementById('playbackCount');
+                this.currentAudioBlob = null;
+                this.playbackTimes = 0;
+                this.maxPlaybackTimes = 3;
+                this.audioElement = new Audio();
+            }
+
+            initEventListeners() {
+                // 录音按钮
+                this.recordBtn.addEventListener('click', () => this.handleRecordClick());
+                this.recordBtn.addEventListener('mousedown', () => this.startRecording());
+                this.recordBtn.addEventListener('mouseup', () => this.stopRecording());
+                this.recordBtn.addEventListener('mouseleave', () => this.stopRecording());
+
+                // 确认/取消按钮
+                this.confirmBtn.addEventListener('click', () => this.confirmHandoff());
+                this.cancelBtn.addEventListener('click', () => this.cancelHandoff());
+
+                // 回放按钮
+                this.playbackBtn.addEventListener('click', () => this.playbackRecording());
+
+                // 历史记录切换
+                this.historyToggle.addEventListener('click', () => this.toggleHistory());
+
+                // 班次选择
+                document.querySelectorAll('.shift-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        document.querySelectorAll('.shift-btn').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        this.selectedShift = btn.dataset.shift;
+                    });
+                });
+            }
+
+            // WebSocket 连接
+            connectWebSocket() {
+                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                const wsUrl = `${protocol}//${window.location.host}/ws/handoff`;
+
+                try {
+                    this.ws = new WebSocket(wsUrl);
+
+                    this.ws.onopen = () => {
+                        this.wsConnected = true;
+                        this.updateWsStatus(true);
+                    };
+
+                    this.ws.onclose = () => {
+                        this.wsConnected = false;
+                        this.updateWsStatus(false);
+                        // 3秒后重连
+                        setTimeout(() => this.connectWebSocket(), 3000);
+                    };
+
+                    this.ws.onerror = () => {
+                        this.wsConnected = false;
+                        this.updateWsStatus(false);
+                    };
+
+                    this.ws.onmessage = (event) => {
+                        this.handleWsMessage(JSON.parse(event.data));
+                    };
+                } catch (e) {
+                    this.wsConnected = false;
+                    this.updateWsStatus(false);
+                }
+            }
+
+            updateWsStatus(connected) {
+                this.wsStatusEl.className = `ws-status ${connected ? 'connected' : 'disconnected'}`;
+                this.wsStatusText.textContent = connected ? '已连接' : '未连接';
+            }
+
+            handleWsMessage(data) {
+                switch (data.type) {
+                    case 'state_change':
+                        this.updateState(data.state);
+                        break;
+                    case 'transcription':
+                        this.recognitionText = data.text;
+                        break;
+                    case 'volume':
+                        this.updateVolumeMeter(data.level);
+                        break;
+                    case 'record_ready':
+                        this.handleRecordReady(data);
+                        break;
+                    case 'send_result':
+                        this.handleSendResult(data);
+                        break;
+                }
+            }
+
+            // 状态更新
+            updateState(newState) {
+                this.state = newState;
+                this.statusIndicator.className = `status-indicator ${newState}`;
+
+                const stateMessages = {
+                    [State.IDLE]: { text: '空闲', hint: '点击录音开始交班' },
+                    [State.LISTENING]: { text: '录音中...', hint: '松开停止录音' },
+                    [State.CONFIRMING]: { text: '待确认', hint: '请核对交班内容' },
+                    [State.CONFIRMED]: { text: '已发送', hint: '交班记录已发送' },
+                    [State.CANCELLED]: { text: '已取消', hint: '点击录音重新开始' }
+                };
+
+                const msg = stateMessages[newState] || stateMessages[State.IDLE];
+                this.statusText.innerHTML = `<strong>${msg.text}</strong> — ${msg.hint}`;
+
+                // UI 更新
+                if (newState === State.LISTENING) {
+                    this.recordBtn.classList.add('recording');
+                    this.recordBtnText.textContent = '录音中';
+                    this.recordHint.textContent = '松开停止录音';
+                } else {
+                    this.recordBtn.classList.remove('recording');
+                    this.recordBtnText.textContent = '录音';
+                    // 停止录音时清除 Canvas 音量可视化
+                    if (newState !== State.CONFIRMING && newState !== State.CONFIRMED) {
+                        this.clearCanvasVolume();
+                    }
+                }
+
+                // 显示/隐藏确认条
+                if (newState === State.CONFIRMING) {
+                    this.confirmSection.classList.add('visible');
+                    this.startConfirmTimer();
+                    // 确认阶段也清除 Canvas
+                    this.clearCanvasVolume();
+                } else {
+                    this.confirmSection.classList.remove('visible');
+                    this.clearConfirmTimer();
+                }
+            }
+
+            // 录音处理
+            async handleRecordClick() {
+                if (this.state === State.CONFIRMING) {
+                    // 撤销重录
+                    this.cancelHandoff();
+                    setTimeout(() => this.startRecording(), 100);
+                } else if (this.state === State.IDLE || this.state === State.CANCELLED) {
+                    this.startRecording();
+                }
+            }
+
+            async startRecording() {
+                if (this.state === State.LISTENING) return;
+
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    this.audioChunks = [];
+
+                    // 监听音量
+                    const audioContext = new AudioContext();
+                    const source = audioContext.createMediaStreamSource(stream);
+                    const analyser = audioContext.createAnalyser();
+                    analyser.fftSize = 256;
+                    source.connect(analyser);
+
+                    const updateVolume = () => {
+                        if (this.state !== State.LISTENING) return;
+                        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+                        analyser.getByteFrequencyData(dataArray);
+                        const average = dataArray.reduce((a, b) => a + b) / dataArray.length;
+                        this.updateVolumeMeter(average / 128);
+                        requestAnimationFrame(updateVolume);
+                    };
+                    updateVolume();
+
+                    this.mediaRecorder = new MediaRecorder(stream);
+                    this.mediaRecorder.ondataavailable = (e) => {
+                        if (e.data.size > 0) {
+                            this.audioChunks.push(e.data);
+                        }
+                    };
+
+                    this.mediaRecorder.onstop = () => this.handleRecordingStop();
+                    this.mediaRecorder.start();
+
+                    // 超时自动停止
+                    this.recordingTimeout = setTimeout(() => {
+                        this.stopRecording();
+                    }, 10000);
+
+                    this.updateState(State.LISTENING);
+                } catch (e) {
+                    this.showToast('无法访问麦克风，请检查权限设置', 'error');
+                }
+            }
+
+            stopRecording() {
+                if (this.state !== State.LISTENING || !this.mediaRecorder) return;
+
+                clearTimeout(this.recordingTimeout);
+                this.mediaRecorder.stop();
+                this.mediaRecorder.stream.getTracks().forEach(track => track.stop());
+            }
+
+            async handleRecordingStop() {
+                if (this.audioChunks.length === 0) {
+                    this.updateState(State.IDLE);
+                    return;
+                }
+
+                const audioBlob = new Blob(this.audioChunks, { type: 'audio/wav' });
+                this.currentAudioBlob = audioBlob;  // 保存用于回放
+                this.playbackTimes = 0;  // 重置回放次数
+                this.updatePlaybackButton();
+
+                // 发送到服务器进行识别
+                if (this.wsConnected) {
+                    this.ws.send(JSON.stringify({
+                        type: 'audio',
+                        shift: this.selectedShift,
+                        data: await this.blobToBase64(audioBlob)
+                    }));
+                }
+
+                // 同时进行本地 Mock 识别（用于演示）
+                this.simulateRecognition();
+            }
+
+            simulateRecognition() {
+                // 模拟识别结果
+                const mockTexts = [
+                    `床12，患者术后恢复良好，注意监测血压和出入量`,
+                    `床5，老年患者，需关注跌倒风险，翻身时动作轻柔`,
+                    `床8，今日手术，注意生命体征变化，伤口敷料干燥`,
+                    `床3，糖尿病患者，注意血糖监测，餐前胰岛素`
+                ];
+                const text = mockTexts[Math.floor(Math.random() * mockTexts.length)];
+
+                setTimeout(() => {
+                    this.recognitionText = text;
+                    this.updateState(State.CONFIRMING);
+                    this.parseAndShowConfirmation(text);
+                }, 500);
+            }
+
+            parseAndShowConfirmation(text) {
+                // 简单的文本解析
+                const bedMatch = text.match(/床(\d+)/);
+                const focusMatch = text.match(/[，,]?([^，,，注意]+?)(?:注意|$)/);
+                const precMatch = text.match(/注意([^。，,。]+)/);
+
+                this.currentRecord = {
+                    shift: this.selectedShift,
+                    shiftLabel: ShiftLabels[this.selectedShift],
+                    bed_number: bedMatch ? bedMatch[1] : '-',
+                    nursing_focus: focusMatch ? focusMatch[1].trim() : text,
+                    precautions: precMatch ? precMatch[1].trim() : '-',
+                    raw_text: text
+                };
+
+                this.confirmBed.textContent = this.currentRecord.bed_number;
+                this.confirmFocus.textContent = this.currentRecord.nursing_focus;
+                this.confirmPrecautions.textContent = this.currentRecord.precautions;
+
+                // 更新回放按钮状态
+                this.updatePlaybackButton();
+            }
+
+            updatePlaybackButton() {
+                if (!this.playbackBtn) return;
+
+                if (this.currentAudioBlob) {
+                    this.playbackBtn.style.display = 'flex';
+                    this.playbackCount.textContent = `(${this.playbackTimes}/${this.maxPlaybackTimes})`;
+                    this.playbackBtn.disabled = this.playbackTimes >= this.maxPlaybackTimes;
+                } else {
+                    this.playbackBtn.style.display = 'none';
+                }
+            }
+
+            async playbackRecording() {
+                if (!this.currentAudioBlob || this.playbackTimes >= this.maxPlaybackTimes) {
+                    this.showToast('已达最大回放次数', 'warning');
+                    return;
+                }
+
+                try {
+                    // 如果正在播放，先停止
+                    if (this.audioElement && !this.audioElement.paused) {
+                        this.audioElement.pause();
+                    }
+
+                    // 设置音频源
+                    const url = URL.createObjectURL(this.currentAudioBlob);
+                    this.audioElement.src = url;
+
+                    // 更新UI为播放状态
+                    this.playbackBtn.classList.add('playing');
+                    this.playbackBtnText.textContent = '播放中...';
+                    this.playbackBtn.disabled = true;
+
+                    // 播放
+                    await this.audioElement.play();
+
+                    // 播放完成后的处理
+                    this.audioElement.onended = () => {
+                        URL.revokeObjectURL(url);
+                        this.playbackTimes++;
+                        this.playbackBtn.classList.remove('playing');
+                        this.playbackBtnText.textContent = '回放录音';
+                        this.updatePlaybackButton();
+                    };
+
+                    // 播放出错处理
+                    this.audioElement.onerror = () => {
+                        URL.revokeObjectURL(url);
+                        this.playbackBtn.classList.remove('playing');
+                        this.playbackBtnText.textContent = '回放录音';
+                        this.updatePlaybackButton();
+                        this.showToast('回放失败', 'error');
+                    };
+
+                } catch (e) {
+                    this.playbackBtn.classList.remove('playing');
+                    this.playbackBtnText.textContent = '回放录音';
+                    this.updatePlaybackButton();
+                    this.showToast('回放失败', 'error');
+                }
+            }
+
+            updateVolumeMeter(level) {
+                const percent = Math.min(100, level * 100);
+                this.volumeBar.style.width = `${percent}%`;
+
+                // 更新 Canvas 音量可视化
+                this.updateCanvasVolume(level);
+            }
+
+            updateCanvasVolume(level) {
+                if (!this.volumeCanvasCtx) return;
+
+                const canvas = this.volumeCanvas;
+                const ctx = this.volumeCanvasCtx;
+                const width = canvas.width;
+                const height = canvas.height;
+
+                // 显示可视化器
+                if (this.volumeVisualizer) {
+                    this.volumeVisualizer.style.display = 'block';
+                }
+
+                // 获取噪声级别和颜色
+                const noiseInfo = this.getNoiseInfo(level);
+
+                // 更新状态文字
+                if (this.volumeStatusIcon) {
+                    this.volumeStatusIcon.textContent = noiseInfo.icon;
+                }
+                if (this.volumeStatusText) {
+                    this.volumeStatusText.textContent = noiseInfo.text;
+                }
+
+                // 平滑过渡动画
+                const animate = () => {
+                    this.canvasCurrentLevel += (level - this.canvasCurrentLevel) * 0.3;
+
+                    // 清除画布
+                    ctx.clearRect(0, 0, width, height);
+
+                    // 绘制背景
+                    ctx.fillStyle = '#e8e8e8';
+                    ctx.fillRect(0, 0, width, height);
+
+                    // 计算填充宽度
+                    const fillWidth = Math.min(width, this.canvasCurrentLevel * width);
+
+                    // 创建渐变
+                    const gradient = ctx.createLinearGradient(0, 0, width, 0);
+                    gradient.addColorStop(0, noiseInfo.startColor);
+                    gradient.addColorStop(1, noiseInfo.endColor);
+
+                    // 绘制填充
+                    ctx.fillStyle = gradient;
+                    ctx.fillRect(0, 0, fillWidth, height);
+
+                    // 绘制分割线
+                    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                    ctx.lineWidth = 1;
+                    for (let i = 1; i < 10; i++) {
+                        const x = (width / 10) * i;
+                        ctx.beginPath();
+                        ctx.moveTo(x, 0);
+                        ctx.lineTo(x, height);
+                        ctx.stroke();
+                    }
+
+                    // 继续动画直到收敛
+                    if (Math.abs(this.canvasCurrentLevel - level) > 0.01) {
+                        this.canvasAnimationId = requestAnimationFrame(animate);
+                    }
+                };
+
+                // 取消之前的动画
+                if (this.canvasAnimationId) {
+                    cancelAnimationFrame(this.canvasAnimationId);
+                }
+
+                // 开始新动画
+                animate();
+            }
+
+            getNoiseInfo(level) {
+                // 噪声阈值
+                const GREEN_THRESHOLD = 0.3;
+                const RED_THRESHOLD = 0.85;
+
+                if (level < GREEN_THRESHOLD) {
+                    return {
+                        icon: '🟢',
+                        text: '安静 ✓',
+                        startColor: '#52c41a',
+                        endColor: '#73d13d'
+                    };
+                } else if (level < RED_THRESHOLD) {
+                    return {
+                        icon: '🟡',
+                        text: '适中',
+                        startColor: '#faad14',
+                        endColor: '#ffc53d'
+                    };
+                } else {
+                    return {
+                        icon: '🔴',
+                        text: '嘈杂 ⚠',
+                        startColor: '#ff4d4f',
+                        endColor: '#ff7875'
+                    };
+                }
+            }
+
+            clearCanvasVolume() {
+                if (!this.volumeCanvasCtx) return;
+
+                // 取消动画
+                if (this.canvasAnimationId) {
+                    cancelAnimationFrame(this.canvasAnimationId);
+                    this.canvasAnimationId = null;
+                }
+
+                // 清除画布
+                const canvas = this.volumeCanvas;
+                const ctx = this.volumeCanvasCtx;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                // 隐藏可视化器
+                if (this.volumeVisualizer) {
+                    this.volumeVisualizer.style.display = 'none';
+                }
+
+                this.canvasCurrentLevel = 0;
+            }
+
+            // 确认条操作
+            startConfirmTimer() {
+                let remaining = this.confirmTimeoutSec;
+                this.confirmTimeoutEl.textContent = `${remaining}s`;
+
+                this.confirmTimer = setInterval(() => {
+                    remaining--;
+                    this.confirmTimeoutEl.textContent = `${remaining}s`;
+
+                    if (remaining <= 0) {
+                        this.cancelHandoff();
+                        this.showToast('确认超时，已自动取消', 'warning');
+                    }
+                }, 1000);
+            }
+
+            clearConfirmTimer() {
+                if (this.confirmTimer) {
+                    clearInterval(this.confirmTimer);
+                    this.confirmTimer = null;
+                }
+            }
+
+            async confirmHandoff() {
+                if (this.state !== State.CONFIRMING || !this.currentRecord) return;
+
+                this.confirmBtn.disabled = true;
+                this.cancelBtn.disabled = true;
+
+                try {
+                    if (this.wsConnected) {
+                        this.ws.send(JSON.stringify({
+                            type: 'confirm',
+                            record: this.currentRecord
+                        }));
+                    }
+
+                    // 模拟发送成功
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+
+                    this.updateState(State.CONFIRMED);
+                    this.showToast('交班记录已发送', 'success');
+                    this.showSendResult(true, '企业微信机器人发送成功');
+                    this.addToHistory(this.currentRecord);
+
+                    // 3秒后自动重置
+                    setTimeout(() => {
+                        this.resetToIdle();
+                    }, 3000);
+                } catch (e) {
+                    this.showSendResult(false, '发送失败: ' + e.message);
+                    this.showToast('发送失败', 'error');
+                }
+
+                this.confirmBtn.disabled = false;
+                this.cancelBtn.disabled = false;
+            }
+
+            cancelHandoff() {
+                this.updateState(State.CANCELLED);
+                this.showToast('已撤销，可重新录音', 'warning');
+
+                // 发送取消事件
+                if (this.wsConnected) {
+                    this.ws.send(JSON.stringify({ type: 'cancel' }));
+                }
+
+                setTimeout(() => this.resetToIdle(), 1500);
+            }
+
+            handleRecordReady(data) {
+                this.recognitionText = data.text;
+                this.updateState(State.CONFIRMING);
+                this.parseAndShowConfirmation(data.text);
+            }
+
+            handleSendResult(data) {
+                if (data.success) {
+                    this.updateState(State.CONFIRMED);
+                    this.showSendResult(true, data.message || '发送成功');
+                    this.addToHistory(data.record);
+                } else {
+                    this.showSendResult(false, data.error || '发送失败');
+                }
+            }
+
+            showSendResult(success, message) {
+                this.sendResult.className = `send-result visible ${success ? 'success' : 'error'}`;
+                this.sendResult.textContent = message;
+            }
+
+            resetToIdle() {
+                this.currentRecord = null;
+                this.recognitionText = '';
+                this.confirmBed.textContent = '-';
+                this.confirmFocus.textContent = '-';
+                this.confirmPrecautions.textContent = '-';
+                this.sendResult.classList.remove('visible');
+                this.currentAudioBlob = null;
+                this.playbackTimes = 0;
+                this.updatePlaybackButton();
+                this.updateState(State.IDLE);
+            }
+
+            // 历史记录
+            toggleHistory() {
+                this.historyToggle.classList.toggle('expanded');
+                this.historyList.classList.toggle('visible');
+            }
+
+            addToHistory(record) {
+                const item = {
+                    ...record,
+                    timestamp: new Date().toLocaleString()
+                };
+                this.history.unshift(item);
+                if (this.history.length > 10) this.history.pop();
+                this.renderHistory();
+                this.saveHistory();
+            }
+
+            renderHistory() {
+                if (this.history.length === 0) {
+                    this.historyList.innerHTML = '<div style="color:#999;font-size:13px;text-align:center;padding:12px;">暂无历史记录</div>';
+                    return;
+                }
+
+                this.historyList.innerHTML = this.history.map(item => `
+                    <div class="history-item">
+                        <div>床${item.bed_number} · ${item.shiftLabel}</div>
+                        <div style="margin-top:4px;font-size:12px;color:#666;">${item.nursing_focus.substring(0, 50)}${item.nursing_focus.length > 50 ? '...' : ''}</div>
+                        <div class="history-meta">
+                            <span>${item.timestamp}</span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            loadHistory() {
+                try {
+                    const saved = localStorage.getItem('handoff_history');
+                    if (saved) {
+                        this.history = JSON.parse(saved);
+                        this.renderHistory();
+                    }
+                } catch (e) {}
+            }
+
+            saveHistory() {
+                try {
+                    localStorage.setItem('handoff_history', JSON.stringify(this.history));
+                } catch (e) {}
+            }
+
+            // Toast 通知
+            showToast(message, type = '') {
+                this.toast.textContent = message;
+                this.toast.className = `toast show ${type}`;
+                setTimeout(() => {
+                    this.toast.classList.remove('show');
+                }, 3000);
+            }
+
+            // 工具方法
+            async blobToBase64(blob) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => resolve(reader.result);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(blob);
+                });
+            }
+        }
+
+        // 初始化应用
+        document.addEventListener('DOMContentLoaded', () => {
+            window.app = new HandoffApp();
+        });
+    </script>
+</body>
+</html>

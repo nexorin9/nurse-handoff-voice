@@ -1,0 +1,98 @@
+# -*- coding: utf-8 -*-
+"""护理交班语音记录器 Docker Compose 配置
+
+使用方法:
+  # 启动 Web 服务 (前台)
+  docker-compose up
+
+  # 启动 Web 服务 (后台)
+  docker-compose up -d
+
+  # 查看日志
+  docker-compose logs -f
+
+  # 停止服务
+  docker-compose down
+
+  # 重新构建镜像
+  docker-compose build --no-cache
+"""
+
+services:
+  # 护理交班语音记录器 - Web 服务
+  nurse-handoff-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nurse-handoff-voice
+    image: nurse-handoff-voice:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # 应用配置
+      - APP_MODE=web
+      - APP_HOST=0.0.0.0
+      - APP_PORT=8080
+      - DEBUG=false
+
+      # ASR 配置 (使用 Whisper)
+      - ASR_ENGINE=whisper
+      - ASR_MODEL_NAME=base
+      - ASR_LANGUAGE=zh
+
+      # 音频配置
+      - AUDIO_FORMAT=wav
+      - AUDIO_SAMPLE_RATE=16000
+      - AUDIO_MAX_DURATION=10
+
+      # 企业微信配置 (请修改为实际的 webhook URL)
+      - WECHAT_WEBHOOK_URL=https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=YOUR_KEY_HERE
+
+      # 存储配置
+      - DATA_DIR=/app/data
+      - LOG_DIR=/app/logs
+      - RETENTION_DAYS=7
+    volumes:
+      # 持久化录音数据
+      - ./data:/app/data
+      # 持久化日志
+      - ./logs:/app/logs
+      # 配置文件 (可选)
+      # - ./.env:/app/.env:ro
+    # 注意: Windows Docker Desktop 不支持 /dev/snd 映射
+    # 如需真实音频输入, 请在 Linux 主机运行
+    # devices:
+    #   - /dev/snd:/dev/snd
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # CLI 交互模式 (按需使用)
+  nurse-handoff-cli:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: nurse-handoff-voice:latest
+    container_name: nurse-handoff-voice-cli
+    # 仅在需要时运行, 使用 docker-compose run
+    profiles:
+      - cli
+    environment:
+      - APP_MODE=cli
+      - ASR_ENGINE=whisper
+      - ASR_MODEL_NAME=base
+      - ASR_LANGUAGE=zh
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    # 交互模式需要 tty
+    stdin_open: true
+    tty: true
+
+networks:
+  default:
+    name: nurse-handoff-network

@@ -1,0 +1,40 @@
+# -*- coding: utf-8 -*-
+"""护理交班语音记录器 Service 配置
+
+使用方法:
+  kubectl apply -f service.yaml
+
+说明:
+  - ClusterIP: 集群内部访问 (默认)
+  - NodePort: 节点端口访问 (开发/测试环境)
+  - LoadBalancer: 云厂商负载均衡 (生产环境推荐)
+  根据实际场景选择合适类型
+"""
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nurse-handoff-voice
+  namespace: nurse-handoff
+  labels:
+    app: nurse-handoff-voice
+  annotations:
+    description: "护理交班语音记录器 Web 服务"
+spec:
+  # 服务类型选择:
+  # - ClusterIP: 集群内部访问, 默认
+  # - NodePort: 节点端口暴露, 范围 30000-32767
+  # - LoadBalancer: 云厂商负载均衡
+  type: ClusterIP
+  # 会话亲和性
+  sessionAffinity: None
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+      # NodePort 模式下取消注释下行
+      # nodePort: 30080
+  # 选择后端 Pod
+  selector:
+    app: nurse-handoff-voice

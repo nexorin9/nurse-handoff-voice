@@ -1,0 +1,15 @@
+# -*- coding: utf-8 -*-
+"""护理交班语音记录器 Namespace 配置
+
+使用方法:
+  kubectl apply -f namespace.yaml
+"""
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nurse-handoff
+  labels:
+    name: nurse-handoff
+    version: v1
+    environment: production

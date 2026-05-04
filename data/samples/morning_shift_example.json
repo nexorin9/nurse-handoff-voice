@@ -1,0 +1,41 @@
+[
+  {
+    "id": "rec_001",
+    "patient_bed": "3",
+    "patient_name": null,
+    "nursing_focus": "术后第一日，需观察生命体征，每2小时翻身一次",
+    "precautions": "禁食不禁水，记录24小时出入量",
+    "handover_time": "07:30",
+    "shift": "morning",
+    "raw_text": "3床术后第一日重点观察，7点体温37度5，血压130/80，生命体征平稳，每2小时翻身一次防止压疮，禁食不禁水，24小时出入量已记录，夜班已记录1200毫升",
+    "created_at": 1714183800.0,
+    "recorded_by": "护士李明",
+    "duration_seconds": 8.5
+  },
+  {
+    "id": "rec_002",
+    "patient_bed": "7",
+    "patient_name": null,
+    "nursing_focus": "糖尿病足患者，今日换药，注意足部血液循环观察",
+    "precautions": "抬高患肢，避免压迫，换药时观察伤口渗出",
+    "handover_time": "07:45",
+    "shift": "morning",
+    "raw_text": "7床糖尿病足今天要换药，抬高患肢促进回流，换药时候注意观察伤口有没有红肿渗出，有异常及时通知医生",
+    "created_at": 1714184100.0,
+    "recorded_by": "护士王芳",
+    "duration_seconds": 6.2
+  },
+  {
+    "id": "rec_003",
+    "patient_bed": "12",
+    "patient_name": null,
+    "nursing_focus": "心衰患者，严格控制输液速度，记录尿量",
+    "precautions": "输液速度不超过30滴每分，避免加重心脏负担",
+    "handover_time": "08:00",
+    "shift": "morning",
+    "raw_text": "12床心衰继续观察，输液速度控制好不超过30滴，记录尿量，8点已解小便200毫升",
+    "created_at": 1714184400.0,
+    "recorded_by": "护士张华",
+    "duration_seconds": 5.8
+  }
+]

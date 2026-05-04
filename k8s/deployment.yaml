@@ -1,0 +1,113 @@
+# -*- coding: utf-8 -*-
+"""护理交班语音记录器 Deployment 配置
+
+使用方法:
+  kubectl apply -f deployment.yaml
+
+说明:
+  - 部署护理交班语音记录器 Web 服务
+  - 副本数可根据医院规模调整
+  - 生产环境建议启用副本数 >= 2 实现高可用
+"""
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nurse-handoff-voice
+  namespace: nurse-handoff
+  labels:
+    app: nurse-handoff-voice
+    version: v1
+spec:
+  # 副本数 (生产环境建议 >= 2)
+  replicas: 1
+  # 滚动更新策略
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  # 选择器
+  selector:
+    matchLabels:
+      app: nurse-handoff-voice
+  # Pod 模板
+  template:
+    metadata:
+      labels:
+        app: nurse-handoff-voice
+        version: v1
+    spec:
+      # 安全上下文 (可选, 生产环境建议配置)
+      # securityContext:
+      #   runAsNonRoot: true
+      #   runAsUser: 1000
+      #   fsGroup: 1000
+      containers:
+        - name: nurse-handoff-voice
+          # 镜像地址 (根据实际镜像仓库修改)
+          image: nurse-handoff-voice:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          # 环境变量 (从 ConfigMap 引用)
+          envFrom:
+            - configMapRef:
+                name: nurse-handoff-config
+          # 敏感环境变量 (从 Secret 引用, 取消注释并配置)
+          # env:
+          #   - name: WECHAT_WEBHOOK_URL
+          #     valueFrom:
+          #       secretKeyRef:
+          #         name: nurse-handoff-secret
+          #         key: wechat-webhook-url
+          # 健康检查
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # 资源限制 (根据实际需求调整)
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "2Gi"
+              cpu: "2000m"
+          # 存储挂载
+          volumeMounts:
+            - name: nurse-handoff-data
+              mountPath: /app/data
+            - name: nurse-handoff-logs
+              mountPath: /app/logs
+          # 注意: 音频设备 /dev/snd 在 K8s 中通常需要特殊配置
+          # 如无特殊需求, 建议使用 Web 模式, 通过浏览器录音
+          # devices:
+          #   - name: audio
+          #     hostPath:
+          #       path: /dev/snd
+          #       type: ''
+      # 存储卷
+      volumes:
+        - name: nurse-handoff-data
+          persistentVolumeClaim:
+            claimName: nurse-handoff-data
+        - name: nurse-handoff-logs
+          # 临时存储, Pod 重启后清空
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi

@@ -1,0 +1,64 @@
+# -*- coding: utf-8 -*-
+"""护理交班语音记录器 ConfigMap 配置
+
+使用方法:
+  kubectl apply -f configmap.yaml
+
+说明:
+  - 此 ConfigMap 包含应用级别的环境变量配置
+  - 敏感信息 (如 WECHAT_WEBHOOK_URL) 建议使用 Secret 存储
+  - 应用级配置可通过修改此文件并重新 apply 更新
+"""
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nurse-handoff-config
+  namespace: nurse-handoff
+  labels:
+    app: nurse-handoff-voice
+    version: v1
+  annotations:
+    description: "护理交班语音记录器应用配置"
+data:
+  # 应用配置
+  APP_MODE: "web"
+  APP_HOST: "0.0.0.0"
+  APP_PORT: "8080"
+  DEBUG: "false"
+
+  # ASR 配置
+  ASR_ENGINE: "whisper"
+  ASR_MODEL_NAME: "base"
+  ASR_MODEL_PATH: ""
+  ASR_LANGUAGE: "zh"
+  ASR_TIMEOUT: "30"
+
+  # 音频配置
+  AUDIO_FORMAT: "wav"
+  AUDIO_SAMPLE_RATE: "16000"
+  AUDIO_CHANNELS: "1"
+  AUDIO_CHUNK_SIZE: "1024"
+  AUDIO_MAX_DURATION: "10"
+  AUDIO_NOISE_THRESHOLD: "0.3"
+
+  # 企业微信配置 (敏感信息建议使用 Secret)
+  # WECHAT_WEBHOOK_URL: "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=YOUR_KEY_HERE"
+  WECHAT_TIMEOUT: "10"
+  WECHAT_MAX_RETRY: "3"
+
+  # 存储配置
+  DATA_DIR: "/app/data"
+  LOG_DIR: "/app/logs"
+  RETENTION_DAYS: "7"
+---
+# 企业微信 Webhook Secret (可选, 用于敏感信息)
+# 使用方式: kubectl create secret generic nurse-handoff-secret --from-literal=wechat-webhook-url='YOUR_KEY_HERE'
+# apiVersion: v1
+# kind: Secret
+# metadata:
+#   name: nurse-handoff-secret
+#   namespace: nurse-handoff
+# type: Opaque
+# stringData:
+#   wechat-webhook-url: "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=YOUR_KEY_HERE"

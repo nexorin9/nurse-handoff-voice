@@ -1,0 +1,41 @@
+[
+  {
+    "id": "rec_007",
+    "patient_bed": "3",
+    "patient_name": null,
+    "nursing_focus": "术后第二日，夜间生命体征平稳，晨间体温正常",
+    "precautions": "可进流质饮食，观察肠蠕动恢复情况",
+    "handover_time": "23:30",
+    "shift": "night",
+    "raw_text": "3床术后第二日夜间平稳，体温36度8，血压125/78，夜间已翻身2次，晨间可进流质，观察排气情况",
+    "created_at": 1714236600.0,
+    "recorded_by": "护士周婷",
+    "duration_seconds": 7.8
+  },
+  {
+    "id": "rec_008",
+    "patient_bed": "9",
+    "patient_name": null,
+    "nursing_focus": "肺癌患者，夜间咳嗽加剧，雾化吸入后缓解",
+    "precautions": "注意咯血情况，雾化后拍背排痰",
+    "handover_time": "00:15",
+    "shift": "night",
+    "raw_text": "9床肺癌夜间咳嗽厉害，22点给了一次雾化，做完拍背后好多了，咯痰颜色正常，没有血，夜班继续观察",
+    "created_at": 1714237200.0,
+    "recorded_by": "护士吴欢",
+    "duration_seconds": 8.2
+  },
+  {
+    "id": "rec_009",
+    "patient_bed": "11",
+    "patient_name": null,
+    "nursing_focus": "脑梗恢复期，夜间睡眠可，肢体活动同前",
+    "precautions": "注意防走落床，每2小时协助翻身",
+    "handover_time": "01:00",
+    "shift": "night",
+    "raw_text": "11床脑梗恢复得还行，夜里睡得不错，肢体活动跟白天一样，血压140/90比下午略高，继续观察，注意防坠床",
+    "created_at": 1714238400.0,
+    "recorded_by": "护士孙伟",
+    "duration_seconds": 7.5
+  }
+]
